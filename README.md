@@ -7,25 +7,27 @@ Relay is a two-sided tablet that hospitals provide for unplanned visits. This de
 
 ## Try it
 
-**Patient side (default).** Dr. Cain introduces himself in ASL. Sign to the camera (or type, or tap a quick action), check the English, then send. Dr. Cain answers in ASL with captions. The sidebar lists ASL phrases to try, such as BLOOD WHY ("Why do you need my blood?").
+**Patient side (default).** Dr. Cain introduces himself in ASL. Sign to the camera (or type, or tap a quick action), check the English, then send. Dr. Cain answers in ASL with captions.
 
 **Provider side.** You are Dr. Cain. Tap the mic and talk, or type. Each sentence becomes a Sign-Speak ASL avatar video, shown under "What your patient sees". Samantha doesn't answer on this side.
 
 The 3D model of the stand turns to show the side you picked. Both sides share one conversation, so you can switch back and forth.
 
-## How Sign-Speak is used
+## How it's built
 
-There is no backend. The browser calls the Sign-Speak API directly with a publishable key (`js/config.js`).
+The Live Conversation is the real Relay prototype, loaded in embed mode (`../relay-sign-speak/index.html?embed`) inside a tablet casing that matches the 3D model. It's the same code as the [full prototype](https://github.com/natashasturdevant/relay-sign-speak), so it looks and works exactly the same there and here. This repo adds the sidebar from the Figma design: the 3D model (`model/model.html`, three.js), the Patient/Provider toggle, and "What your patient sees".
 
-- **ASL → English (patient signs).** Relay gets a client secret from `/realtime/client_secrets` and opens a WebRTC call to `/realtime/calls` (IRIS 5, `iris.5.glance`, with `iris.5.glimpse` for interim text) with sign-activity detection. Live transcript events on the data channel fill the message box while she signs. The same signing is recorded and sent to `/sign/translations` with `iris.5.view` and a hint about the visit; that English replaces the live text if it's better. If WebRTC can't run, Relay records a clip and uses `/sign/translations` alone.
-- **English → ASL (doctor speaks).** Speech (Chrome's speech recognition) or typing goes to `/sign/generations` (`slg.3.md`, avatar `v2-subject-1`, solid background #137077). A hash of the text is the idempotency key, so repeated lines aren't paid for twice.
-- **Pre-rendered answers.** Dr. Cain's intro, quick-action replies and 25 conversational answers were rendered ahead with the same endpoint and ship in `ss/` with `ss/manifest.json`, so his answers play instantly.
+How Sign-Speak is used (code in the relay-sign-speak repo, `src/signspeak.js`):
 
-Code: `js/signspeak.js` (API client), `js/doctor.js` (Dr. Cain's answers), `js/guard.js` (guardrails), `js/app.js` (the page), `model/model.html` (three.js model of the stand).
+- **ASL → English (patient signs).** IRIS 5 real-time recognition over WebRTC (`/realtime/client_secrets`, `/realtime/calls`, `iris.5.glance` with `iris.5.glimpse` interim) with sign-activity detection, then a second pass on the recorded clip with `/sign/translations` (`iris.5.view` and a hint about the visit). If WebRTC can't run, clips go to `/sign/translations` alone.
+- **English → ASL (doctor speaks).** Chrome speech recognition or typing, then `/sign/generations` (`slg.3.md`, avatar `v2-subject-1`, background #137077). A hash of the text is the idempotency key.
+- **Pre-rendered answers.** Dr. Cain's lines were rendered ahead with the same endpoint, so his answers play instantly.
 
 ## Guardrails
 
 This is a public demo, not medical care.
+
+Guardrails live in the prototype (`src/guard.js`), so they apply here and in the full prototype.
 
 - Messages with curse words, slurs, sexual content or threats are not sent, from either side.
 - Attempts to take consent, give or ask for a diagnosis, or give or ask for real medical advice (doses, which medicine to take) are not sent. A note explains why, and points to a certified interpreter and a real care team.
@@ -38,6 +40,6 @@ Signing and voice are sent to Sign-Speak to be translated, and may be kept under
 
 ## Run it locally
 
-Any static server works, for example `python3 -m http.server`, then open http://localhost:8000. To use your own Sign-Speak key, add `?key=s8k_pk_...` to the URL.
+Put this repo and `relay-sign-speak` side by side in one folder, serve that folder (for example `python3 -m http.server`), then open http://localhost:8000/live-conversation-relay-signspeak/.
 
 Part of [Relay](https://natashasturdevant.github.io/relay-sign-speak/), by The People People (UNT, Human-Computer Interaction Design), built for the Sign-Speak IRIS 5 Hackathon, December 2026.
