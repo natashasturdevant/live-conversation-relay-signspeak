@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Relay in 3D</title>
+<meta name="claude:search" content="An interactive 3D model of Relay, a fold-out, two-sided tablet stand for Deaf patients and their care teams, shown on its own with no background. Drag to orbit the A-frame device, fold and unfold it, with the patient screen on one side and the provider welcome screen on the other, like a product viewer.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1a26);--ink:light-dark(#111111,#eef4f8);--soft:light-dark(#1e1e1e,#c9d6df);--navy:light-dark(#065381,#7cc3ec);--sky:light-dark(#0f99d0,#3fb6ea);--pill:light-dark(#dff1fd,#123a55);--arc:light-dark(#f3f8fc,#0f2333);--line:light-dark(#d6e6f1,#1f3a4f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:transparent;color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,input:focus-visible{outline:3px solid var(--sky);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.wrap{height:100vh;height:100dvh}
+.stage{position:relative;height:100%;min-height:420px}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+.load{position:absolute;inset:0;display:grid;place-items:center;color:var(--navy);font:500 15px/1 "DM Sans",sans-serif;z-index:1}
+.load span{background:var(--pill);padding:10px 16px;border-radius:999px}
+.dock{position:absolute;left:50%;bottom:22px;transition:opacity .4s;transform:translateX(-50%);display:flex;flex-wrap:wrap;justify-content:center;gap:8px;z-index:2;width:max-content;max-width:calc(100% - 24px)}
+.dock button{min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(8px);font:500 15px/1 "DM Sans",sans-serif;color:var(--navy)}
+.dock button[aria-pressed=true]{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+.fold{display:flex;align-items:center;gap:10px;min-height:44px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(8px);font:500 15px/1 "DM Sans",sans-serif;color:var(--navy)}
+.fold input{width:110px;accent-color:var(--navy)}
+body.entering .dock{opacity:0;pointer-events:none}
+body.embed .dock{display:none}
+body.embed .stage{min-height:0}
+body.embed .load span{font-size:13px;padding:8px 12px}
+</style>
+<main class="wrap">
+<section class="stage" aria-label="3D model of the Relay device">
+  <canvas id="c"></canvas>
+  <div class="load" id="load"><span>Loading the model…</span></div>
+    <div class="dock" role="group" aria-label="Model controls">
+    <label class="fold">Fold <input type="range" id="fold" min="0" max="100" value="100" aria-label="Fold or unfold the stand"></label>
+    <button type="button" id="spin" aria-pressed="false">Spin</button>
+  </div>
+</section>
+
+</main>
+
+<script type="importmap">
+{"imports":{"three":"./vendor/three.module.js","three/addons/":"./vendor/addons/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const $ = id => document.getElementById(id);
+const EMBED = /[?&]embed\b/.test(location.search);
+let SIDE = (location.search.match(/[?&]side=(patient|provider)/) || [])[1] || 'patient';
+if (EMBED) document.body.classList.add('embed');
+const canvas = $('c'), stageEl = canvas.parentElement;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ---------- renderer / scene ----------
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.05;
+renderer.shadowMap.enabled = false;
+renderer.shadowMap.type = THREE.VSMShadowMap;
+
+const scene = new THREE.Scene();
+const pmrem = new THREE.PMREMGenerator(renderer);
+scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+scene.environmentIntensity = 0.85;
+
+const camera = new THREE.PerspectiveCamera(30, 1, 0.5, 600);
+camera.position.set(-34, 24, 58);
+
+const controls = new OrbitControls(camera, canvas);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 18;
+controls.maxDistance = 220;
+controls.maxPolarAngle = Math.PI * 0.49;
+controls.enablePan = false;
+controls.autoRotateSpeed = 0.9;
+if (EMBED) controls.enableZoom = false;
+
+const key = new THREE.DirectionalLight(0xffffff, 1.7);
+key.position.set(-30, 60, 40);
+key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 160 });
+key.shadow.radius = 14;
+key.shadow.blurSamples = 20;
+scene.add(key);
+const rim = new THREE.DirectionalLight(0xdfefff, 0.6);
+rim.position.set(40, 30, -50);
+scene.add(rim);
+
+
+// ---------- dimensions (cm) ----------
+const DIAG = 16 * 2.54, SW = DIAG * 1.458 / Math.hypot(1.458, 1), SH = SW / 1.458; // 16-inch screen
+const TW = SW + 1.0, TH = SH + 1.0;       // tablet body (thin black bezel)
+const FW = TW + 2.4, FH = TH + 2.4;       // plastic casing outer
+const D = 2.6;                            // casing depth
+const BD = D + 0.3;                       // rubber corner depth
+const MAX_ANGLE = THREE.MathUtils.degToRad(24);
+
+// ---------- materials ----------
+const alu = new THREE.MeshStandardMaterial({ color: 0xa3a49f, metalness: 0, roughness: 0.62 });
+const aluDark = new THREE.MeshStandardMaterial({ color: 0x8e8f8a, metalness: 0, roughness: 0.7 });
+const rubber = new THREE.MeshStandardMaterial({ color: 0x1e1f21, metalness: 0, roughness: 0.62 });
+const bezel = new THREE.MeshStandardMaterial({ color: 0x0c0c0d, metalness: 0.2, roughness: 0.3 });
+const hingeMat = new THREE.MeshStandardMaterial({ color: 0x86878b, metalness: 0, roughness: 0.55 });
+const dotMat = new THREE.MeshStandardMaterial({ color: 0x111113, roughness: 0.9 });
+const blueGlow = new THREE.MeshStandardMaterial({ color: 0xff7a74, emissive: 0xee5a55, emissiveIntensity: 0.9, roughness: 0.35 });
+const ledMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 1.3 });
+const rodMat = new THREE.MeshStandardMaterial({ color: 0x2a2b2e, metalness: 0.5, roughness: 0.45 });
+
+function roundedRect(w, h, r) {
+  const s = new THREE.Shape(), x = -w / 2, y = -h / 2;
+  s.moveTo(x + r, y); s.lineTo(x + w - r, y); s.quadraticCurveTo(x + w, y, x + w, y + r);
+  s.lineTo(x + w, y + h - r); s.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  s.lineTo(x + r, y + h); s.quadraticCurveTo(x, y + h, x, y + h - r);
+  s.lineTo(x, y + r); s.quadraticCurveTo(x, y, x + r, y);
+  return s;
+}
+
+const cast = m => { m.castShadow = true; return m; };
+
+// ---------- one panel (frame + tablet + screen + bumpers), front face +Z ----------
+function makePanel(screenTex) {
+  const g = new THREE.Group();
+  const bev = 0.28;
+  // frame ring with rounded corners
+  const shape = roundedRect(FW - bev * 2, FH - bev * 2, 2.9);
+  shape.holes.push(roundedRect(TW + 0.1 + bev * 2, TH + 0.1 + bev * 2, 2.45));
+  const frameGeo = new THREE.ExtrudeGeometry(shape, { depth: D - bev * 2, bevelEnabled: true, bevelThickness: bev, bevelSize: bev, bevelSegments: 4, curveSegments: 16 });
+  frameGeo.translate(0, 0, -(D - bev * 2) / 2);
+  g.add(cast(new THREE.Mesh(frameGeo, alu)));
+  // back plate (the inside face of the A)
+  const back = cast(new THREE.Mesh(new THREE.ShapeGeometry(roundedRect(TW + 0.6, TH + 0.6, 2.6), 16), aluDark));
+  back.position.z = -D / 2 + 0.25; back.rotation.y = Math.PI;
+  g.add(back);
+  // tablet body with rounded corners
+  const tb = 0.25;
+  const tabGeo = new THREE.ExtrudeGeometry(roundedRect(TW - tb * 2, TH - tb * 2, 1.9), { depth: 1.2 - tb * 2, bevelEnabled: true, bevelThickness: tb, bevelSize: tb, bevelSegments: 3, curveSegments: 16 });
+  tabGeo.translate(0, 0, -(1.2 - tb * 2) / 2);
+  const tab = cast(new THREE.Mesh(tabGeo, bezel));
+  tab.position.z = D / 2 - 0.85;
+  g.add(tab);
+  // screen with rounded corners
+  const scrGeo = new THREE.ShapeGeometry(roundedRect(SW, SH, 1.65), 16);
+  const pos = scrGeo.attributes.position, uv = scrGeo.attributes.uv;
+  for (let k = 0; k < pos.count; k++) uv.setXY(k, pos.getX(k) / SW + 0.5, pos.getY(k) / SH + 0.5);
+  const scr = new THREE.Mesh(scrGeo, new THREE.MeshBasicMaterial({ map: screenTex, toneMapped: false }));
+  scr.position.z = tab.position.z + 0.61;
+  g.add(scr);
+  // rounded corner bumpers that hug each corner
+  const bb = 0.4, Rb = 3.1, La = 5.4, Wa = 1.3, re = 0.7, ri = 0.8, Da = BD, over = -0.08;
+  const L = new THREE.Shape();
+  L.moveTo(-La + re, 0);
+  L.lineTo(-Rb, 0); L.absarc(-Rb, -Rb, Rb, Math.PI / 2, 0, true);
+  L.lineTo(0, -La + re); L.quadraticCurveTo(0, -La, -re, -La);
+  L.lineTo(-Wa + re, -La); L.quadraticCurveTo(-Wa, -La, -Wa, -La + re);
+  L.lineTo(-Wa, -Wa - ri); L.quadraticCurveTo(-Wa, -Wa, -Wa - ri, -Wa);
+  L.lineTo(-La + re, -Wa); L.quadraticCurveTo(-La, -Wa, -La, -Wa + re);
+  L.lineTo(-La, -re); L.quadraticCurveTo(-La, 0, -La + re, 0);
+  const bumpGeo = new THREE.ExtrudeGeometry(L, { depth: Da - bb * 2, bevelEnabled: true, bevelThickness: bb, bevelSize: bb, bevelSegments: 6, curveSegments: 20 });
+  bumpGeo.translate(0, 0, -(Da - bb * 2) / 2);
+  bumpGeo.computeVertexNormals();
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+    const b = cast(new THREE.Mesh(bumpGeo, rubber));
+    b.position.set(sx * (FW / 2 + over), sy * (FH / 2 + over), 0.15);
+    b.scale.set(sx, sy, 1);
+    g.add(b);
+  }
+  g.userData.screen = scr;
+  return g;
+}
+
+// ---------- textures ----------
+const loader = new THREE.TextureLoader();
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+function loadTex(url, crop) {
+  return new Promise((res, rej) => loader.load(url, t => {
+    t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = maxAniso;
+    if (crop) { t.repeat.set(crop[0], crop[1]); t.offset.set(crop[2], crop[3]); }
+    res(t);
+  }, undefined, rej));
+}
+
+// ---------- assemble ----------
+const stand = new THREE.Group();
+scene.add(stand);
+const pivotF = new THREE.Group(), pivotB = new THREE.Group();
+pivotB.rotation.y = Math.PI;
+const tiltF = new THREE.Group(), tiltB = new THREE.Group();
+pivotF.add(tiltF); pivotB.add(tiltB); stand.add(pivotF, pivotB);
+
+// hinge barrel with speaker grilles and status light
+const R = 1.75, HL = FW - 12.4, HY = 1.3; // sits between the top rubber corners
+const hinge = new THREE.Group();
+const barrel = cast(new THREE.Mesh(new THREE.CylinderGeometry(R, R, HL, 48), hingeMat));
+barrel.rotation.z = Math.PI / 2;
+hinge.add(barrel);
+const dotGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.12, 8);
+const dots = [];
+for (const side of [1, -1]) for (const gx of [-8.4, 8.4]) for (let r = 0; r < 2; r++) for (let c = 0; c < 14; c++) {
+  const phi = side * THREE.MathUtils.degToRad(55 + r * 8);
+  dots.push([gx + (c - 6.5) * 0.31 + (r % 2) * 0.155, phi]);
+}
+const grille = new THREE.InstancedMesh(dotGeo, dotMat, dots.length);
+const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1);
+dots.forEach(([x, phi], i) => {
+  q.setFromEuler(e.set(phi, 0, 0));
+  m4.compose(new THREE.Vector3(x, Math.cos(phi) * R, Math.sin(phi) * R), q, one);
+  grille.setMatrixAt(i, m4);
+});
+hinge.add(grille);
+for (const side of [1, -1]) {
+  const phi = side * THREE.MathUtils.degToRad(59), half = 0.36 / R;
+  const pill = new THREE.Mesh(new THREE.CylinderGeometry(R + 0.05, R + 0.05, 9, 24, 1, false, Math.PI / 2 - phi - half, half * 2), blueGlow);
+  pill.rotation.z = Math.PI / 2;
+  hinge.add(pill);
+}
+hinge.position.y = HY;
+stand.add(hinge);
+
+// spreader bars between the panel bottoms
+function makeRod() {
+  const g = new THREE.Group();
+  const inner = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 1, 20), rodMat));
+  inner.rotation.x = Math.PI / 2;
+  const sleeve = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 1, 24), rodMat));
+  sleeve.rotation.x = Math.PI / 2;
+  const led = new THREE.Mesh(new RoundedBoxGeometry(0.22, 0.12, 1, 2, 0.05), ledMat);
+  const capA = cast(new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.85, 0.9, 20), rubber)); capA.rotation.x = Math.PI / 2;
+  const capB = capA.clone();
+  g.add(inner, sleeve, led, capA, capB);
+  g.userData = { inner, sleeve, led, capA, capB };
+  return g;
+}
+const rods = [makeRod(), makeRod()];
+rods.forEach(r => stand.add(r));
+const RX = FW / 2 - 4.2, RY = -FH / 2 + 4.6;
+const tmpA = new THREE.Vector3(), tmpB = new THREE.Vector3();
+
+let panelF, panelB, frontScreen, backScreen;
+let fold = 1;
+const box = new THREE.Box3();
+
+function setFold(f) {
+  if (!panelF) return;
+  fold = f;
+  const a = f * MAX_ANGLE;
+  tiltF.rotation.x = -a; tiltB.rotation.x = -a;
+  stand.position.y = 0;
+  stand.updateMatrixWorld(true);
+  rods.forEach((rod, i) => {
+    const sx = i ? 1 : -1;
+    panelF.localToWorld(tmpA.set(sx * RX, RY, -D / 2));
+    panelB.localToWorld(tmpB.set(-sx * RX, RY, -D / 2));
+    stand.worldToLocal(tmpA); stand.worldToLocal(tmpB);
+    const len = tmpA.distanceTo(tmpB);
+    rod.visible = len > 2.2;
+    if (!rod.visible) return;
+    rod.position.copy(tmpA).add(tmpB).multiplyScalar(0.5);
+    rod.lookAt(stand.localToWorld(tmpB.clone()));
+    const u = rod.userData, L = len - 0.4;
+    u.inner.scale.y = L;
+    u.sleeve.scale.y = L * 0.58; u.sleeve.position.z = -L * 0.21;
+    u.led.scale.z = L * 0.36; u.led.position.set(0, 0.6, -L * 0.21);
+    u.capA.position.z = -L / 2; u.capB.position.z = L / 2;
+  });
+  stand.updateMatrixWorld(true);
+  box.setFromObject(stand);
+  stand.position.y = -box.min.y;
+  stand.updateMatrixWorld(true);
+  $('fold').value = Math.round(f * 100);
+}
+
+const center = () => new THREE.Vector3(0, stand.position.y - (FH * 0.5) * Math.cos(fold * MAX_ANGLE) + 1, 0);
+
+// ---------- camera moves ----------
+let tween = null;
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2;
+function flyTo(pos, target, ms = 1300, done) {
+  if (reduce) ms = 0;
+  const p0 = camera.position.clone(), t0 = controls.target.clone(), start = performance.now();
+  tween = { step(now) {
+    const k = ms ? Math.min(1, (now - start) / ms) : 1, s = ease(k);
+    camera.position.lerpVectors(p0, pos, s);
+    controls.target.lerpVectors(t0, target, s);
+    if (k >= 1) { tween = null; done && done(); }
+  } };
+}
+let foldAnim = null;
+function animateFold(seq) {
+  if (reduce) { setFold(seq[seq.length - 1][0]); return; }
+  let i = 0, from = fold, start = performance.now();
+  foldAnim = { step(now) {
+    const [to, ms] = seq[i], k = Math.min(1, (now - start) / ms);
+    setFold(from + (to - from) * ease(k));
+    if (k >= 1) { i++; from = to; start = now; if (i >= seq.length) foldAnim = null; }
+  } };
+}
+function fitDist(size) {
+  const v = THREE.MathUtils.degToRad(camera.fov), h = 2 * Math.atan(Math.tan(v / 2) * camera.aspect);
+  return size / 2 / Math.tan(Math.min(v, h) / 2);
+}
+const offset = (x, y, z, size) => new THREE.Vector3(x, y, z).normalize().multiplyScalar(fitDist(size));
+function screenPoint(scr, u, v) {
+  return scr.localToWorld(new THREE.Vector3((u - 0.5) * SW, (0.5 - v) * SH, 0));
+}
+function screenNormal(scr) {
+  return new THREE.Vector3(0, 0, 1).applyQuaternion(scr.getWorldQuaternion(new THREE.Quaternion()));
+}
+function focusScreen(scr, u, v, size, side) {
+  const p = screenPoint(scr, u, v), n = screenNormal(scr), dist = fitDist(size);
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), n).normalize();
+  const pos = p.clone().addScaledVector(n, dist).addScaledVector(right, side * dist).add(new THREE.Vector3(0, dist * 0.08, 0));
+  flyTo(pos, p);
+}
+function heroView(ms) {
+  const c = center();
+  flyTo(c.clone().add(offset(-36, 20, 58, 60)), c, ms);
+}
+
+// ---------- UI ----------
+$('fold').addEventListener('input', e => { foldAnim = null; setFold(e.target.value / 100); });
+$('spin').addEventListener('click', () => {
+  controls.autoRotate = !controls.autoRotate;
+  $('spin').setAttribute('aria-pressed', String(controls.autoRotate));
+  if (controls.autoRotate) { const c = center(); flyTo(c.clone().add(offset(-40, 22, 54, 62)), c, 900); }
+});
+controls.addEventListener('start', () => { tween = null; foldAnim = null; if (controls.autoRotate) { controls.autoRotate = false; $('spin').setAttribute('aria-pressed', 'false'); } });
+// ---------- embed: the page shows the patient or provider side of the stand ----------
+function sideView(side, ms) {
+  const scr = side === 'provider' ? backScreen : frontScreen; if (!scr) return;
+  const c = center(), n = screenNormal(scr); n.y = 0; n.normalize();
+  const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), n).normalize();
+  const dir = n.clone().multiplyScalar(Math.cos(0.62)).addScaledVector(right, -Math.sin(0.62)).normalize();
+  const dist = fitDist(46);
+  flyTo(c.clone().addScaledVector(dir, dist).add(new THREE.Vector3(0, dist * 0.3, 0)), c, ms);
+}
+addEventListener('message', ev => {
+  if (!ev.data || ev.data.type !== 'relay-side') return;
+  SIDE = ev.data.side === 'provider' ? 'provider' : 'patient';
+  controls.autoRotate = false; sideView(SIDE, 1200);
+});
+// ---------- intro: the Relay page asks the model to fly into the patient screen ----------
+addEventListener('message', ev => {
+  if (!ev.data || ev.data.type !== 'relay-enter' || !frontScreen) return;
+  document.body.classList.add('entering');
+  controls.autoRotate = false; foldAnim = null;
+  const p = screenPoint(frontScreen, 0.5, 0.5), n = screenNormal(frontScreen);
+  flyTo(p.clone().addScaledVector(n, fitDist(SW * 0.98)), p, reduce ? 0 : 1500, () => parent.postMessage({ type: 'relay-entered' }, '*'));
+});
+
+// ---------- resize ----------
+function resize() {
+  const w = stageEl.clientWidth, h = stageEl.clientHeight;
+  renderer.setSize(w, h, false);
+  camera.aspect = w / h;
+  camera.fov = w / h < 0.9 ? 40 : 30;
+  camera.updateProjectionMatrix();
+}
+const ro = new ResizeObserver(resize);
+ro.observe(stageEl);
+resize();
+
+// ---------- boot ----------
+try {
+  const [front, splash] = await Promise.all([
+    loadTex('front.jpg', [0.994, 0.992, 0.003, 0.004]),
+    loadTex('splash.jpg', [0.911, 1, 0.0445, 0])
+  ]);
+  panelF = makePanel(front); panelB = makePanel(splash);
+  for (const [tilt, p] of [[tiltF, panelF], [tiltB, panelB]]) {
+    p.position.set(0, -FH / 2, BD / 2 - 0.15 + 0.05);
+    tilt.add(p);
+  }
+  frontScreen = panelF.userData.screen; backScreen = panelB.userData.screen;
+  setFold(1);
+  const c = center();
+  controls.target.copy(c);
+  camera.position.copy(c).add(offset(-36, 20, 58, 60));
+  $('load').remove();
+  if (EMBED) { sideView(SIDE, 0); parent.postMessage({ type: 'relay-model-ready' }, '*'); }
+  else if (!reduce) { camera.position.add(offset(-20, 8, 30, 30)); heroView(1800); }
+  if (!EMBED && !reduce) setTimeout(() => { if (!tween) { controls.autoRotate = true; $('spin').setAttribute('aria-pressed', 'true'); } }, 2200);
+  if (!EMBED) parent.postMessage({ type: 'relay-model-ready' }, '*');
+} catch (err) {
+  $('load').firstElementChild.textContent = 'The model could not load. Try reloading the page.';
+  console.error(err);
+}
+
+renderer.setAnimationLoop(now => {
+  if (foldAnim) foldAnim.step(now);
+  if (tween) tween.step(now);
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
