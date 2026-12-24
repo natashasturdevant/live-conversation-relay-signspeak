@@ -348,12 +348,26 @@ function sideView(side, ms) {
   const right = new THREE.Vector3().crossVectors(new THREE.Vector3(0, 1, 0), n).normalize();
   const dir = n.clone().multiplyScalar(Math.cos(0.62)).addScaledVector(right, -Math.sin(0.62)).normalize();
   const dist = fitDist(46);
-  flyTo(c.clone().addScaledVector(dir, dist).add(new THREE.Vector3(0, dist * 0.3, 0)), c, ms);
+  const end = c.clone().addScaledVector(dir, dist).add(new THREE.Vector3(0, dist * 0.3, 0));
+  if (reduce || !ms) { camera.position.copy(end); controls.target.copy(c); tween = null; return; }
+  /* spin around the stand to the other side, keeping the same distance and height */
+  const t0 = controls.target.clone();
+  const s0 = new THREE.Spherical().setFromVector3(camera.position.clone().sub(t0));
+  const s1 = new THREE.Spherical().setFromVector3(end.clone().sub(c));
+  let dT = s1.theta - s0.theta; while (dT > Math.PI) dT -= 2 * Math.PI; while (dT < -Math.PI) dT += 2 * Math.PI;
+  const start = performance.now(), sph = new THREE.Spherical(), tgt = new THREE.Vector3();
+  tween = { step(now) {
+    const k = Math.min(1, (now - start) / ms), e = ease(k);
+    tgt.lerpVectors(t0, c, e);
+    sph.set(s0.radius + (s1.radius - s0.radius) * e, s0.phi + (s1.phi - s0.phi) * e, s0.theta + dT * e);
+    camera.position.setFromSpherical(sph).add(tgt); controls.target.copy(tgt);
+    if (k >= 1) tween = null;
+  } };
 }
 addEventListener('message', ev => {
   if (!ev.data || ev.data.type !== 'relay-side') return;
   SIDE = ev.data.side === 'provider' ? 'provider' : 'patient';
-  controls.autoRotate = false; sideView(SIDE, 1200);
+  controls.autoRotate = false; sideView(SIDE, 1500);
 });
 // ---------- intro: the Relay page asks the model to fly into the patient screen ----------
 addEventListener('message', ev => {

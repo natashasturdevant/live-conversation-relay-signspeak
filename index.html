@@ -9,19 +9,19 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/app.css?v=3">
+<link rel="stylesheet" href="css/app.css?v=4">
 </head>
 <body data-mode="patient">
 
 <aside class="side" aria-label="Choose who you are">
   <div class="model" id="modelBox">
-    <iframe id="model" src="model/model.html?v=3&amp;embed&amp;side=patient" title="3D model of the Relay tablet stand. Drag to turn it."></iframe>
+    <iframe id="model" src="model/model.html?v=4&amp;embed&amp;side=patient" title="3D model of the Relay tablet stand. Drag to turn it."></iframe>
     <span class="model-load" id="modelLoad">Loading the 3D model…</span>
   </div>
 
   <div class="seg" role="radiogroup" aria-label="Who are you?">
-    <button type="button" role="radio" data-mode="patient" aria-checked="true">Patient</button>
-    <button type="button" role="radio" data-mode="provider" aria-checked="false">Provider</button>
+    <div class="seg-opt"><button type="button" role="radio" data-mode="patient" aria-checked="true">Patient</button><span class="seg-sel" aria-hidden="true">Selected</span></div>
+    <div class="seg-opt"><button type="button" role="radio" data-mode="provider" aria-checked="false">Provider</button><span class="seg-sel" aria-hidden="true">Selected</span></div>
   </div>
 
   <div class="role">
@@ -53,6 +53,6 @@
   </div>
 </main>
 
-<script src="js/app.js?v=3"></script>
+<script src="js/app.js?v=4"></script>
 </body>
 </html>

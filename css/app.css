@@ -20,7 +20,10 @@ a{color:var(--blue)}
 .seg button{width:124px;height:36px;border-radius:40px;border:1px solid transparent;background:var(--navy);color:#fff;font-size:15px;font-weight:400;transition:background .2s,color .2s}
 .seg button[aria-checked=true]{background:var(--gray);border-color:var(--blue);color:var(--blue);font-weight:700}
 .seg button[aria-checked=false]:hover{background:#0a5f94}
-.role{padding-left:15px;margin-top:58px}
+.seg-opt{display:flex;flex-direction:column;align-items:center;gap:6px}
+.seg-sel{font-size:12px;font-weight:500;color:var(--blue);visibility:hidden}
+.seg-opt:has(button[aria-checked=true]) .seg-sel{visibility:visible}
+.role{padding-left:15px;margin-top:38px}
 .role h1{margin:0;font-size:28.973px;line-height:1.3;font-weight:700;white-space:nowrap}
 .role p{margin:29px 0 0;font-size:16px;line-height:1.32;max-width:283px}
 .sees{padding-left:15px;margin-top:38px}
