@@ -31,7 +31,9 @@ a{color:var(--blue)}
 .role p{margin:29px 0 0;font-size:16px;line-height:1.32;max-width:283px}
 .sees{padding-left:15px;margin-top:38px}
 .sees h2{margin:0 0 15px;font-size:16px;font-weight:700}
-.side-foot{margin-top:auto;padding:28px 0 0 15px;display:grid;gap:14px}
+.ai-limit{margin:auto 0 0 15px;max-width:283px;display:flex;gap:8px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:#eff2f4;color:#065381;font-size:14px;line-height:1.45}
+.ai-limit svg{flex:none;margin-top:1px}
+.side-foot{padding:20px 0 0 15px;display:grid;gap:14px}
 .consent{margin:0;font-size:12.5px;line-height:1.5;color:var(--soft);max-width:283px}
 .brand{margin:0;display:flex;align-items:center;gap:10px;font-size:12.5px;color:var(--soft)}
 .brand img{height:23px;width:auto}
@@ -59,6 +61,7 @@ a{color:var(--blue)}
   .home{left:16px;top:16px}
   .side{position:relative;height:auto;overflow:visible;padding:28px 24px;align-items:center;text-align:center}
   .role,.sees,.side-foot{padding-left:0}
+  .ai-limit{margin:24px auto 0;text-align:left}
   .role p,.consent,.av-cap{margin-left:auto;margin-right:auto}
   .av-stage{margin:0 auto}
   .brand{justify-content:center}
